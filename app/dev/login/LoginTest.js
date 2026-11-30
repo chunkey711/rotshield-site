@@ -26,7 +26,7 @@ export default function LoginTest() {
     e.preventDefault();
     const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
     record('verifyOtp', {
-      user: data?.user && { id: data.user.id, email: data.user.email, user_metadata: data.user.user_metadata },
+      user: data?.user && { id: data.user.id, email: data.user.email, app_metadata: data.user.app_metadata },
       error: error && { name: error.name, status: error.status, code: error.code, message: error.message },
     });
   }
