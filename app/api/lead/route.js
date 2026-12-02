@@ -1,68 +1,53 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase-admin';
+import { supabaseAdmin } from '@/lib/server/supabaseAdmin';
 
-// POST /api/lead/
-// Creates a new lead when user submits email on quiz
-// Each email submission creates a new lead (no deduplication)
+// Шаг email в квизе. id лида дальше уходит в чекаут Paddle как customData.rc_app_user_id
+// и становится App User ID в RevenueCat.
+const MAX_BODY_CHARS = 20_000;
+const MAX_TRACKING_CHARS = 500;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function POST(request) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_CHARS) return fail('too_large', 413);
+
+  let body;
   try {
-    const body = await request.json();
-    const { email, answers, fbc, fbp, utm } = body;
-
-    // Validate email
-    if (!email || typeof email !== 'string') {
-      return NextResponse.json(
-        { error: 'Email is required' },
-        { status: 400 }
-      );
-    }
-
-    // Basic email format validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { error: 'Invalid email format' },
-        { status: 400 }
-      );
-    }
-
-    // Validate body size (prevent abuse)
-    const bodyString = JSON.stringify(body);
-    if (bodyString.length > 50000) {
-      return NextResponse.json(
-        { error: 'Request body too large' },
-        { status: 413 }
-      );
-    }
-
-    const supabase = createAdminClient();
-
-    const { data, error } = await supabase
-      .from('leads')
-      .insert({
-        email: email.toLowerCase().trim(),
-        answers: answers || {},
-        fbc: fbc || null,
-        fbp: fbp || null,
-        utm: utm || {},
-      })
-      .select('id')
-      .single();
-
-    if (error) {
-      console.error('Failed to create lead:', error);
-      return NextResponse.json(
-        { error: 'Failed to create lead' },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({ id: data.id });
-  } catch (err) {
-    console.error('Error in /api/lead:', err);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    body = JSON.parse(raw);
+  } catch {
+    return fail('invalid_json');
   }
+
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  if (email.length > 320 || !EMAIL_PATTERN.test(email)) return fail('invalid_email');
+
+  const { data, error } = await supabaseAdmin()
+    .from('leads')
+    .insert({
+      email,
+      answers: isPlainObject(body.answers) ? body.answers : {},
+      fbc: trackingString(body.fbc),
+      fbp: trackingString(body.fbp),
+      utm: isPlainObject(body.utm) ? body.utm : null,
+    })
+    .select('id')
+    .single();
+
+  if (error) {
+    console.error('lead insert failed', error);
+    return fail('server_error', 500);
+  }
+  return NextResponse.json({ id: data.id });
+}
+
+function fail(code, status = 400) {
+  return NextResponse.json({ error: code }, { status });
+}
+
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function trackingString(value) {
+  return typeof value === 'string' && value.length <= MAX_TRACKING_CHARS ? value : null;
 }

@@ -1,7 +1,8 @@
 import CheckoutTest from './CheckoutTest';
 
 export const metadata = {
-  robots: 'noindex, nofollow',
+  title: 'Checkout test',
+  robots: { index: false, follow: false },
 };
 
 export default function Page() {
