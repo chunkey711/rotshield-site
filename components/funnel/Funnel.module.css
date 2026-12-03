@@ -1,0 +1,728 @@
+/* Воронка: одна колонка под 375px, токены и шрифты из globals.css. Трафик идёт
+   из встроенного браузера Instagram на iPhone: крупные цели касания, кнопка
+   в зоне большого пальца, поля не мельче 16px (иначе iOS зумит). */
+
+.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 30rem;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Шапка: назад + прогресс ---------- */
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.5rem;
+  margin: 0 -1.25rem;
+  padding: env(safe-area-inset-top) 1.25rem 0 0.5rem;
+  background: var(--canvas);
+}
+
+.back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 160ms ease;
+}
+
+.back:active {
+  background: var(--chip);
+}
+
+.track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width 420ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ---------- Общая типографика шага ---------- */
+
+/* Вход шага: элементы поднимаются один за другим. translate, а не transform —
+   иначе застывшая анимация перебьёт scale у нажатия. */
+.enter {
+  opacity: 0;
+  animation: rise 520ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  padding-top: 1rem;
+}
+
+.title {
+  font-size: 2rem;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.hint {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.cta {
+  width: 100%;
+  height: 56px;
+  border: 0;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.cta:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  margin: 0;
+  color: var(--clay);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+/* Мягкий амберный свет за маскотом — тот же акцент, что в приложении. */
+.glow {
+  position: absolute;
+  top: -10%;
+  left: 50%;
+  z-index: -1;
+  width: 22rem;
+  height: 22rem;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--accent-soft), transparent);
+  pointer-events: none;
+}
+
+/* ---------- Intro ---------- */
+
+.intro {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: 2rem;
+}
+
+.introBody {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  padding-bottom: 2rem;
+  text-align: center;
+}
+
+.introTitle {
+  font-size: clamp(2.3rem, 10.5vw, 3rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.introTitle em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.lede {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dock .caption {
+  margin: 0;
+}
+
+/* ---------- Вопрос ---------- */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin-top: 1.75rem;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 60px;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.option:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .option:hover {
+    border-color: var(--text);
+  }
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 2px;
+}
+
+/* Выбранный ответ — тушью, как в опросе приложения. */
+.option[aria-checked='true'] {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-text);
+  --mascot: var(--action-text);
+}
+
+.optionFace {
+  flex: none;
+  display: flex;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.optionLabel {
+  font-size: 1.02rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.optionSub {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.option[aria-checked='true'] .optionSub {
+  color: inherit;
+  opacity: 0.72;
+}
+
+/* ---------- Analyzing ---------- */
+
+.analyzing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem 0 4rem;
+  text-align: center;
+}
+
+.analyzing .title {
+  font-size: 1.7rem;
+}
+
+.meter {
+  width: 100%;
+  max-width: 15rem;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+  transform-origin: left;
+  animation: meter linear forwards;
+}
+
+@keyframes meter {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.ticks {
+  list-style: none;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  text-align: left;
+}
+
+.tick {
+  display: grid;
+  grid-template-columns: 16px auto 1fr;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+  opacity: 0;
+  animation: rise 420ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  animation-delay: calc(200ms + var(--i, 0) * 280ms);
+}
+
+.tick svg {
+  align-self: center;
+  color: var(--accent);
+}
+
+.tickLabel {
+  color: var(--faint);
+}
+
+.tickValue {
+  text-align: right;
+  font-weight: 500;
+}
+
+/* ---------- Email ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.input {
+  width: 100%;
+  height: 58px;
+  padding: 0 1.1rem;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.input::placeholder {
+  color: var(--faint);
+}
+
+.input:focus {
+  border-color: var(--text);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--clay);
+}
+
+.fine {
+  margin: 0.25rem 0 0;
+  color: var(--faint);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* ---------- Paywall ---------- */
+
+.recap {
+  margin: 1.25rem 0 0;
+  padding: 0.35rem 1.1rem;
+  border: 1px solid var(--divider);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.recapRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.6rem 0;
+}
+
+.recapRow + .recapRow {
+  border-top: 1px solid var(--divider);
+}
+
+.recapRow dt {
+  flex: none;
+  color: var(--faint);
+  font-size: 0.85rem;
+}
+
+.recapRow dd {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+.plans {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.plan {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 76px;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  background: var(--surface);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.plan[data-selected='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.plan:has(input:focus-visible) {
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 2px;
+}
+
+.radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 50%;
+  transition:
+    border-color 160ms ease,
+    border-width 160ms ease;
+}
+
+.plan[data-selected='true'] .radio {
+  border: 7px solid var(--text);
+}
+
+.planText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.planName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-weight: 600;
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+
+.badge {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.planNote {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.planPrice {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: var(--font-display), 'Spectral', Georgia, serif;
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+
+.planPrice span {
+  font-family: var(--font-body), 'Mulish', system-ui, sans-serif;
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+.buy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.terms {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.includes {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--divider);
+}
+
+.includes ul {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.includes li {
+  position: relative;
+  padding-left: 1.5rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.includes li::before {
+  content: '';
+  position: absolute;
+  left: 0.2rem;
+  top: 0.55em;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent-fill);
+}
+
+.merchant {
+  margin: 2rem 0 0;
+  color: var(--faint);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.merchant a {
+  color: inherit;
+}
+
+/* ---------- Success ---------- */
+
+.success {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-top: 2.5rem;
+}
+
+.successHead {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+}
+
+.boughtWith {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.boughtWith strong {
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.howto {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.howto li {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  gap: 0.5rem;
+}
+
+.howto h2 {
+  font-size: 1.35rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.howto p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.num {
+  font-family: var(--font-display), 'Spectral', Georgia, serif;
+  font-style: italic;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.badgeLink {
+  display: inline-flex;
+  height: 54px;
+  margin-top: 0.75rem;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
+}
+
+.badgeLink img {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+.badgeLink:active {
+  transform: scale(0.98);
+  opacity: 0.85;
+}
+
+.success > .caption {
+  margin: 0;
+  text-align: center;
+}
