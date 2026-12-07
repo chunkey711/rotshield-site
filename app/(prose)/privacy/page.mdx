@@ -1,4 +1,4 @@
-import { ConsentSettingsButton } from '@/components/ConsentBanner';
+import { ConsentChoice } from '@/components/ConsentBanner';
 
 export const metadata = {
   title: 'Privacy Policy',
@@ -73,7 +73,7 @@ The checkout on this website is provided by Paddle and runs Paddle's own scripts
 
 <h3 id="your-email-and-account">Your email and account</h3>
 
-When you enter your email in the quiz on this website, I store it together with your quiz answers and the ad campaign that brought you (UTM tags). For ad measurement, described in [This website](#this-website), I also store your IP address, browser user agent and Meta's click and browser identifiers — in the EU, the EEA, the UK and Switzerland only if you agreed to it. If you withdraw while the quiz is open, they are erased from your record; if you withdraw later, write to me and I will erase them. This data is stored with **Supabase**. If you then buy a subscription, the same record gets the Paddle order identifiers, and an account is created for your email so you can sign in to the app: the app asks for your email and sends you a one-time code, no password. The emails with the code and the purchase confirmation are sent through **Resend**.
+When you enter your email in the quiz on this website, I store it together with your quiz answers and the ad campaign that brought you (UTM tags). For ad measurement, described in [This website](#this-website), I also store your IP address, browser user agent and Meta's click and browser identifiers — in the EU, the EEA, the UK and Switzerland only if you agreed to it, elsewhere unless you turned it off. If you withdraw or turn it off while the quiz is open, they are erased from your record; if you do it later, write to me and I will erase them. This data is stored with **Supabase**. If you then buy a subscription, the same record gets the Paddle order identifiers, and an account is created for your email so you can sign in to the app: the app asks for your email and sends you a one-time code, no password. The emails with the code and the purchase confirmation are sent through **Resend**.
 
 When you enter your email in the app, it is also attached to your subscription record in RevenueCat and to your analytics in PostHog, so I can match a purchase on this website to your iPhone and answer you about it.
 
@@ -81,7 +81,7 @@ You can delete your account at any time in the app, under Settings → Account. 
 
 ### How long it is kept
 
-Quiz records without a purchase are deleted after **[TODO: срок — решение Руслана]**; records with a purchase and the account are kept until you delete the account. PostHog keeps analytics events for up to one year and screen recordings for up to 30 days, then deletes them. RevenueCat keeps subscription records for as long as Rotshield uses its service, and deletes them on request or within 30 days after the service ends. Paddle keeps order records for as long as tax and accounting law requires it to, as described in its privacy notice. I keep no copies of order data outside Paddle: what Paddle shows me stays in my Paddle account, and if I ever close it, that access ends with it.
+Quiz records without a purchase are deleted automatically 90 days after you entered your email; records with a purchase and the account are kept until you delete the account. PostHog keeps analytics events for up to one year and screen recordings for up to 30 days, then deletes them. RevenueCat keeps subscription records for as long as Rotshield uses its service, and deletes them on request or within 30 days after the service ends. Paddle keeps order records for as long as tax and accounting law requires it to, as described in its privacy notice. I keep no copies of order data outside Paddle: what Paddle shows me stays in my Paddle account, and if I ever close it, that access ends with it.
 
 ## What stays on your device
 
@@ -101,14 +101,14 @@ You can change or remove any of this inside the app — edit a rule, delete a ru
 
 www.rotshield.app is hosted by Vercel (Vercel Inc., USA). Vercel's servers record ordinary request logs — IP address, time, page, browser — to deliver and protect the site; they are kept briefly, under Vercel's [privacy policy](https://vercel.com/legal/privacy-policy). Its fonts are served from the same host, not from Google. The ordinary pages — home, pricing, terms, this policy — set no cookies and run no analytics or advertising scripts.
 
-The quiz that leads to a purchase is different. With your consent, it uses:
+The quiz that leads to a purchase is different. It uses:
 
 - **Meta Pixel and Meta Conversions API** — to tell Meta which of our ads led to a quiz visit, an email sign-up, a checkout, a trial or a payment, so Meta can measure and optimise those ads. This site sets the `_fbp` cookie (a random browser identifier, 90 days), and the pixel sets `_fbc` when you arrive from a Meta ad. The same events are also sent by our server, with your email address hashed (SHA-256), your IP address, browser user agent and those identifiers, so that one visit is not counted twice.
 - **PostHog** — to see which quiz step people leave at. PostHog keeps a random identifier in a `ph_…` cookie and in your browser's local storage.
 
-In the EU, the EEA, the UK and Switzerland, none of this runs until you choose **Accept** in the banner; **Reject** changes nothing in the quiz. Your choice is kept in the `rs_consent` cookie for six months. You can change it here at any time:
+In the EU, the EEA, the UK and Switzerland, none of this runs until you choose **Accept** in the banner; **Reject** changes nothing in the quiz. Elsewhere it runs unless you turn it off. Either way, your choice is kept in the `rs_consent` cookie for six months, and you can change it here at any time:
 
-<ConsentSettingsButton />
+<ConsentChoice />
 
 If you answer "Under 16" in the quiz, no further events are sent to Meta, whatever you chose. The Paddle checkout, described above, runs its own scripts.
 
@@ -146,9 +146,9 @@ Screen Time permission is granted to Apple's system frameworks, not to me. You c
 - **RevenueCat** (RevenueCat, Inc., USA) — subscription status. Data is processed in the United States; the transfer is covered by the EU Standard Contractual Clauses, with the UK Addendum for the UK.
 - **Apple** — payments, App Store, and the Apple Ads attribution token.
 - **Paddle** (Paddle.com Market Limited, UK, and its affiliates) — payments for purchases on this website, as the seller and Merchant of Record. Paddle acts under its own [privacy notice](https://www.paddle.com/legal/privacy).
-- **Supabase** (Supabase Inc., USA) — the quiz records and accounts. **[TODO: регион проекта Supabase и основание передачи, если не EU]**
-- **Resend** (Plus Five Five, Inc., USA) — sending the sign-in code and purchase emails. **[TODO: регион и основание передачи по DPA Resend]**
-- **Meta** (Meta Platforms Ireland Ltd.) — ad measurement for the quiz on this website, with your consent. **[TODO: формулировка совместного контроля по Art. 26 для пикселя (Meta Controller Addendum) — решение Руслана/юриста]** Meta's own [privacy policy](https://www.facebook.com/privacy/policy/) applies to what it does with the data.
+- **Supabase** (Supabase Inc., USA) — the quiz records and accounts. Data is stored in Supabase's EU region (Frankfurt, Germany); access from the United States, for example by support staff, is covered by the EU Standard Contractual Clauses, with the UK Addendum for the UK.
+- **Resend** (Plus Five Five, Inc., USA) — sending the sign-in code and purchase emails, from Resend's EU region (Ireland). Access from the United States is covered by the EU Standard Contractual Clauses, with the UK Addendum for the UK.
+- **Meta** (Meta Platforms Ireland Ltd.) — ad measurement for the quiz on this website, described in [This website](#this-website). For collecting the data through the Meta Pixel and the Conversions API and passing it to Meta, Meta and I are joint controllers (GDPR Art. 26), under Meta's [Controller Addendum](https://www.facebook.com/legal/controller_addendum). I am responsible for telling you about it here and for the legal basis; Meta is responsible for your rights over the data once it holds it, and you can exercise them with Meta or with me. What Meta does with the data afterwards falls under Meta's own [privacy policy](https://www.facebook.com/privacy/policy/).
 
 PostHog, RevenueCat, Supabase and Resend process the data on my behalf under data processing agreements, and may not use it for their own purposes. Apple and Paddle, as the sellers of the subscriptions bought through them, process payment data under their own privacy policies. The app contains no advertising SDK and no crash reporter, and does not track you across other apps; the only advertising measurement is the Meta one in the quiz on this website, described above.
 
@@ -158,7 +158,7 @@ The app also contains a few ordinary links: Apple's standard licence terms, this
 
 - **Subscriptions** — performance of the contract you enter by subscribing (GDPR Art. 6(1)(b)): without it the app cannot know you have paid. The same applies to the order details I receive from Paddle when you buy on this website.
 - **Your email and account** — performance of the contract (Art. 6(1)(b)): the account exists so you can use what you bought on this website in the app.
-- **Ad measurement and analytics in the quiz on this website** — your consent (Art. 6(1)(a)) in the EU, the EEA, the UK and Switzerland, which you can withdraw at any time with the button in [This website](#this-website). **[TODO: основание для остальных стран — legitimate interest?]**
+- **Ad measurement and analytics in the quiz on this website** — your consent (Art. 6(1)(a)) in the EU, the EEA, the UK and Switzerland, which you can withdraw at any time with the buttons in [This website](#this-website). Elsewhere, my legitimate interest in knowing which ads bring people to Rotshield and where the quiz loses them (Art. 6(1)(f)); you can object at any time with the same buttons, and nothing more is sent from then on.
 - **Usage analytics** — my legitimate interest in finding out where the app fails people and improving it (Art. 6(1)(f)). You can object at any time by writing to ruslan.d@scalemate.co.
 
 ## Your rights under the GDPR
@@ -169,7 +169,7 @@ You have the right to access, correct, delete, restrict, object to, and port you
 - **Analytics** — write to ruslan.d@scalemate.co to object or to have past events and recordings deleted.
 - **Subscription records** — write to the same address. Records Apple keeps about your purchases are handled by Apple.
 - **Account and quiz record** — delete them in the app under Settings → Account, or write to the same address.
-- **Consent on this website** — withdraw it at any time with the button in [This website](#this-website); this does not affect what was sent before.
+- **Ad measurement on this website** — withdraw consent or object at any time with the buttons in [This website](#this-website); this does not affect what was sent before.
 - **Website purchases** — write to the same address about the order details I receive. Records Paddle keeps as the seller are handled by Paddle, under its privacy notice.
 
 ## Children

@@ -52,20 +52,42 @@ export function ConsentBanner({ required }) {
   );
 }
 
-// Для политики: поменять выбор так же просто, как сделать.
-export function ConsentSettingsButton() {
-  const [cleared, setCleared] = useState(false);
+// Для политики: поменять выбор так же просто, как сделать, — в любой стране.
+// В EEA/UK/CH это согласие и его отзыв, в остальных — возражение (Art. 21).
+export function ConsentChoice() {
+  const [choice, setChoice] = useState(null);
+  useEffect(() => {
+    const sync = () => setChoice(readCookie(CONSENT_COOKIE) ?? null);
+    sync();
+    window.addEventListener(CONSENT_EVENT, sync);
+    return () => window.removeEventListener(CONSENT_EVENT, sync);
+  }, []);
+
+  const status =
+    choice === 'granted' ? 'You allowed it.' : choice === 'denied' ? 'You turned it off.' : 'You have not chosen yet.';
   return (
-    <button
-      type="button"
-      className="pill pill--secondary"
-      onClick={async () => {
-        const { clearConsent } = await import('@/lib/funnel/consentChoice');
-        clearConsent();
-        setCleared(true);
-      }}
-    >
-      {cleared ? 'Choice cleared — you will be asked again' : 'Change cookie choice'}
-    </button>
+    <div className={styles.choice}>
+      <p className={styles.status} aria-live="polite">
+        {status}
+      </p>
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className="pill pill--secondary"
+          aria-pressed={choice === 'denied'}
+          onClick={() => saveConsent('denied')}
+        >
+          Don't allow
+        </button>
+        <button
+          type="button"
+          className="pill pill--primary"
+          aria-pressed={choice === 'granted'}
+          onClick={() => saveConsent('granted')}
+        >
+          Allow
+        </button>
+      </div>
+    </div>
   );
 }
