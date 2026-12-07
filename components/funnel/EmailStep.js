@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { attributionForLead } from '@/lib/funnel/attribution';
+import { hasConsent } from '@/lib/funnel/consent';
+import { newEventId, pixelTrack } from '@/lib/funnel/meta';
 import styles from './Funnel.module.css';
 
 // Та же проверка, что в /api/lead/: явную опечатку ловим до запроса.
@@ -13,7 +15,7 @@ const ERRORS = {
   network: "Couldn't reach the server. Check your connection and try again.",
 };
 
-export function EmailStep({ step, state, advance }) {
+export function EmailStep({ step, state, advance, tracking }) {
   const [email, setEmail] = useState(state.email);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -36,14 +38,25 @@ export function EmailStep({ step, state, advance }) {
 
     setBusy(true);
     setError(null);
+    // CompleteRegistration: один event_id у пикселя и у CAPI, который шлёт /api/lead/.
+    const eventId = newEventId();
     try {
       const response = await fetch('/api/lead/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: normalized, answers: state.answers, ...attributionForLead() }),
+        body: JSON.stringify({
+          email: normalized,
+          answers: state.answers,
+          ...attributionForLead(),
+          event_id: eventId,
+          url: window.location.href.split('?')[0],
+          consent: hasConsent(),
+          pixel_loaded: tracking.pixelLoaded ?? undefined,
+        }),
       });
       const lead = await response.json().catch(() => ({}));
       if (response.ok && lead.id) {
+        if (tracking.adsAllowed) pixelTrack('CompleteRegistration', {}, eventId);
         advance({ email: normalized, leadId: lead.id, leadKey });
         return;
       }

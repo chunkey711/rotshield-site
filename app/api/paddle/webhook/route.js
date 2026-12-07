@@ -1,15 +1,18 @@
 import { NextResponse } from 'next/server';
 import { requireEnv } from '@/lib/server/env';
 import { isValidPaddleSignature, paddleApi } from '@/lib/server/paddle';
+import { leadAllowsMeta, sendMetaEvent } from '@/lib/server/meta';
 import { sendWelcomeEmail } from '@/lib/server/resend';
 import { supabaseAdmin } from '@/lib/server/supabaseAdmin';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Старше 7 дней Meta отвергает весь запрос — такое событие (поздний повтор Paddle) не шлём.
+const META_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Первая покупка на сайте (триал тоже: это transaction.completed на $0) → аккаунт Supabase
 // с rc_app_user_id = id лида → письмо «скачай и войди». Сам Pro в RevenueCat кладёт его
-// интеграция с Paddle, здесь только вход. Paddle шлёт дубли и не держит порядок, поэтому
-// каждый шаг безопасно повторять; ошибка → 500 → Paddle повторит доставку.
+// интеграция с Paddle, здесь только вход и события Conversions API (#67). Paddle шлёт дубли
+// и не держит порядок, поэтому каждый шаг безопасно повторять; ошибка → 500 → Paddle повторит.
 export async function POST(request) {
   const raw = await request.text();
   const signature = request.headers.get('paddle-signature');
@@ -19,18 +22,23 @@ export async function POST(request) {
 
   const event = JSON.parse(raw);
   const transaction = event.data;
-  // Аккаунт Paddle общий со Scalemate. Продления (origin subscription_recurring) нужны только
-  // для Conversions API (#67).
-  const isFirstRotshieldPurchase =
-    event.event_type === 'transaction.completed' &&
-    transaction?.custom_data?.app === 'rotshield' &&
-    transaction.origin === 'web';
-  if (!isFirstRotshieldPurchase) return ok();
+  if (event.event_type !== 'transaction.completed' || !transaction) return ok();
 
+  // Аккаунт Paddle общий со Scalemate: первую покупку узнаём по custom_data.app,
+  // продление — по подписке, которая есть у нашего лида.
+  if (transaction.origin === 'web' && transaction.custom_data?.app === 'rotshield') {
+    await handleFirstPurchase(transaction);
+  } else if (transaction.origin === 'subscription_recurring' && transaction.subscription_id) {
+    await handleRenewal(transaction);
+  }
+  return ok();
+}
+
+async function handleFirstPurchase(transaction) {
   const leadId = transaction.custom_data.rc_app_user_id;
   if (!UUID_PATTERN.test(leadId ?? '')) {
     console.warn('paddle webhook: bad rc_app_user_id', { leadId, transaction: transaction.id });
-    return ok();
+    return;
   }
 
   const db = supabaseAdmin();
@@ -38,11 +46,52 @@ export async function POST(request) {
   if (error) throw error;
   if (!lead) {
     console.warn('paddle webhook: unknown lead', { leadId, transaction: transaction.id });
-    return ok();
+    return;
   }
 
   await activatePurchase(db, lead, transaction);
-  return ok();
+  // После активации и без throw: вход в приложение важнее рекламной статистики, а
+  // постоянная ошибка Meta (токен) иначе держала бы вебхук в вечных повторах Paddle.
+  await reportToMeta(lead, transaction, 'website');
+}
+
+// Продления и первое списание после триала нужны только Conversions API (#67).
+async function handleRenewal(transaction) {
+  const { data: lead, error } = await supabaseAdmin()
+    .from('leads')
+    .select('*')
+    .eq('paddle_subscription_id', transaction.subscription_id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!lead) return; // подписка Scalemate или не из воронки
+  await reportToMeta(lead, transaction, 'system_generated');
+}
+
+// $0 — начало триала, больше нуля — деньги. event_id = id транзакции: повторная
+// доставка вебхука даст тот же id, Meta отбросит дубль.
+async function reportToMeta(lead, transaction, actionSource) {
+  if (!leadAllowsMeta(lead)) return;
+  const time = transaction.billed_at ?? transaction.updated_at ?? new Date().toISOString();
+  if (Date.now() - new Date(time).getTime() > META_MAX_AGE_MS) return;
+
+  const total = Number(transaction.details?.totals?.total ?? 0) / 100;
+  const currency = transaction.currency_code;
+  await sendMetaEvent({
+    name: total > 0 ? 'Purchase' : 'StartTrial',
+    id: transaction.id,
+    time,
+    actionSource,
+    user: {
+      email: lead.email,
+      fbc: lead.fbc,
+      fbp: lead.fbp,
+      ip: lead.client_ip,
+      userAgent: lead.client_user_agent,
+    },
+    customData: { value: total, currency },
+  });
 }
 
 async function activatePurchase(db, lead, transaction) {
@@ -71,8 +120,6 @@ async function activatePurchase(db, lead, transaction) {
       .eq('id', lead.id);
     if (markError) throw markError;
   }
-
-  // TODO(#67): StartTrial / Purchase в Conversions API.
 }
 
 // Аккаунт только у купивших. Повторная покупка тем же email перезаписывает rc_app_user_id:
