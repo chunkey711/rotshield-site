@@ -16,8 +16,16 @@ export function ConsentBanner({ required }) {
     if (!required) return;
     const sync = () => setOpen(!readCookie(CONSENT_COOKIE));
     sync();
+    // Выбор сбросили в другой вкладке (кнопка в политике) — баннер вернётся, когда
+    // вкладка воронки снова в фокусе, иначе согласиться заново было бы негде.
     window.addEventListener(CONSENT_EVENT, sync);
-    return () => window.removeEventListener(CONSENT_EVENT, sync);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      window.removeEventListener(CONSENT_EVENT, sync);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, [required]);
 
   if (!open) return null;
