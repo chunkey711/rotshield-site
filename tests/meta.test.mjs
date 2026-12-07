@@ -67,11 +67,23 @@ describe('/api/e/', () => {
   });
 
   test('EEA без согласия и запрос без гео — ничего; с согласием — шлёт', async () => {
-    await postEvent(request('/api/e/', { event_name: 'ViewContent', event_id: EVENT_ID, consent: false }, 'CZ'));
-    await postEvent(request('/api/e/', { event_name: 'ViewContent', event_id: EVENT_ID, consent: true }));
+    await postEvent(request('/api/e/', { event_name: 'ViewContent', event_id: EVENT_ID, consent: null }, 'CZ'));
+    await postEvent(request('/api/e/', { event_name: 'ViewContent', event_id: EVENT_ID, consent: 'granted' }));
     assert.equal(sent.length, 1, 'без гео-заголовка согласие нужно, а оно true — уходит одно событие');
     await postEvent(request('/api/e/', { event_name: 'ViewContent', event_id: EVENT_ID }, 'GB'));
     assert.equal(sent.length, 1);
+  });
+
+  test('явный отказ сильнее страны: отказался в EU, зашёл из US — ничего', async () => {
+    await postEvent(request('/api/e/', { event_name: 'ViewContent', event_id: EVENT_ID, consent: 'denied' }, 'US'));
+    assert.equal(sent.length, 0);
+  });
+
+  test('Origin сверяется с Host: локальная сеть и Origin null проходят', async () => {
+    const body = { event_name: 'ViewContent', event_id: EVENT_ID };
+    const lan = { origin: 'http://192.168.1.5:3000', 'x-forwarded-host': '192.168.1.5:3000' };
+    assert.equal((await postEvent(request('/api/e/', body, 'US', lan))).status, 200);
+    assert.equal((await postEvent(request('/api/e/', body, 'US', { origin: 'null' }))).status, 200);
   });
 
   test('чужой Origin — 403; свой и без Origin — ок', async () => {
@@ -274,7 +286,7 @@ describe('/api/lead/consent/', () => {
 
   test('отзыв в EEA стирает IP, UA, fbc, fbp — вебхук больше ничего не шлёт', async () => {
     const row = stored();
-    const response = await postConsent(request('/api/lead/consent/', { lead_id: row.id, consent: false }, 'FR'));
+    const response = await postConsent(request('/api/lead/consent/', { lead_id: row.id, consent: 'denied' }, 'FR'));
     assert.equal(response.status, 200);
     assert.deepEqual(
       { a: row.ads_allowed, ip: row.client_ip, ua: row.client_user_agent, fbc: row.fbc, fbp: row.fbp },
@@ -284,7 +296,7 @@ describe('/api/lead/consent/', () => {
 
   test('согласие после шага email включает лид и записывает IP/UA', async () => {
     const row = stored({ ads_allowed: false, client_ip: null, client_user_agent: null, fbc: null, fbp: null });
-    await postConsent(request('/api/lead/consent/', { lead_id: row.id, consent: true, fbp: 'fb.1.2.3' }, 'FR'));
+    await postConsent(request('/api/lead/consent/', { lead_id: row.id, consent: 'granted', fbp: 'fb.1.2.3' }, 'FR'));
     assert.equal(row.ads_allowed, true);
     assert.equal(row.client_ip, '1.2.3.4');
     assert.equal(row.fbp, 'fb.1.2.3');
@@ -292,11 +304,22 @@ describe('/api/lead/consent/', () => {
 
   test('Under 16 согласием не включить; вне EEA отзыв ничего не меняет', async () => {
     const minor = stored({ ads_allowed: false, answers: { under16: true } });
-    await postConsent(request('/api/lead/consent/', { lead_id: minor.id, consent: true }, 'FR'));
+    await postConsent(request('/api/lead/consent/', { lead_id: minor.id, consent: 'granted' }, 'FR'));
     assert.equal(minor.ads_allowed, false);
     const us = stored();
-    await postConsent(request('/api/lead/consent/', { lead_id: us.id, consent: false }, 'US'));
+    await postConsent(request('/api/lead/consent/', { lead_id: us.id, consent: null }, 'US'));
     assert.equal(us.ads_allowed, true);
+  });
+
+  test('без выбора в EEA — выключает; отказ из EU не включается сменой страны', async () => {
+    const eu = stored();
+    await postConsent(request('/api/lead/consent/', { lead_id: eu.id, consent: null }, 'FR'));
+    assert.equal(eu.ads_allowed, false);
+    const rejected = stored({ ads_allowed: false, client_ip: null });
+    await postConsent(request('/api/lead/consent/', { lead_id: rejected.id, consent: 'denied' }, 'US'));
+    await postConsent(request('/api/lead/consent/', { lead_id: rejected.id, consent: null }, 'US'));
+    assert.equal(rejected.ads_allowed, false);
+    assert.equal(rejected.client_ip, null);
   });
 
   test('мусор и чужой Origin', async () => {

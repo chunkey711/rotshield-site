@@ -4,7 +4,7 @@ import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ATTRIBUTION_KEY, attributionForLead, captureAttribution } from '@/lib/funnel/attribution';
 import { isUnder16 } from '@/lib/consent';
-import { hasConsent, useAdsAllowed } from '@/lib/funnel/consent';
+import { consentChoice, useAdsAllowed } from '@/lib/funnel/consent';
 import { trackMeta } from '@/lib/funnel/meta';
 import { readSession, removeSession, writeSession } from '@/lib/funnel/session';
 import { PADDLE_SCRIPT_URL, initPaddle, isPaddleReady } from '@/lib/paddle';
@@ -106,7 +106,7 @@ export function Funnel({ steps, storageKey, consentRequired = true }) {
       method: 'POST',
       keepalive: true,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ lead_id: state.leadId, consent: hasConsent(), ...attributionForLead() }),
+      body: JSON.stringify({ lead_id: state.leadId, consent: consentChoice(), ...attributionForLead() }),
     }).catch(() => {});
   }, [restored, adsAllowed, state.leadId]);
 

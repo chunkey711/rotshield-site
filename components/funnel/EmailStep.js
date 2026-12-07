@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { attributionForLead } from '@/lib/funnel/attribution';
-import { hasConsent } from '@/lib/funnel/consent';
+import { consentChoice } from '@/lib/funnel/consent';
 import { newEventId, pixelTrack } from '@/lib/funnel/meta';
 import styles from './Funnel.module.css';
 
@@ -50,7 +50,7 @@ export function EmailStep({ step, state, advance, tracking }) {
           ...attributionForLead(),
           event_id: eventId,
           url: window.location.href.split('?')[0],
-          consent: hasConsent(),
+          consent: consentChoice(),
           pixel_loaded: tracking.pixelLoaded ?? undefined,
         }),
       });

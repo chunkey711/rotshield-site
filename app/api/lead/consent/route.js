@@ -28,7 +28,13 @@ export async function POST(request) {
   }
   if (!lead) return NextResponse.json({ ok: true });
 
-  const allowed = adsAllowedFor(request, body.consent) && !isUnder16(lead.answers);
+  // Включаем только по явному 'granted': иначе лид, отказавшийся в EU, включила бы
+  // смена страны (VPN, роуминг). Выключаем по 'denied' или по отсутствию выбора
+  // там, где согласие нужно.
+  const allowed =
+    body.consent === 'granted'
+      ? adsAllowedFor(request, 'granted') && !isUnder16(lead.answers)
+      : lead.ads_allowed && adsAllowedFor(request, body.consent ?? null);
   if (allowed === lead.ads_allowed) return NextResponse.json({ ok: true });
 
   const { ip, userAgent } = clientContext(request);
