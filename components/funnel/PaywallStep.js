@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { capture } from '@/lib/funnel/analytics';
 import { trackMeta } from '@/lib/funnel/meta';
 import { PLANS, closeCheckout, openCheckout, usePaddleEvents } from '@/lib/paddle';
 import { recapRows } from './recap';
@@ -35,6 +36,7 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus, trackin
         setError('Checkout ran into a problem. Please try again.');
         break;
       case 'checkout.completed':
+        capture('checkout_completed', { plan: planKey, trial: PLANS[planKey].trialDays > 0 });
         // Свой экран успеха вместо финала Paddle: там главное — что делать дальше.
         closeCheckout();
         advance({ purchasedEmail: event.data?.customer?.email ?? state.email });
@@ -47,6 +49,7 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus, trackin
     setError(null);
     setCheckout('opening');
     openingTimer.current = setTimeout(() => setCheckout('idle'), OPENING_TIMEOUT_MS);
+    capture('checkout_opened', { plan: planKey, trial: plan.trialDays > 0 });
     if (tracking.adsAllowed) {
       trackMeta('InitiateCheckout', {
         params: { value: plan.trialDays > 0 ? 0 : Number(plan.price.slice(1)), currency: 'USD' },

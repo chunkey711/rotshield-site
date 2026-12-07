@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { capture, identifyLead } from '@/lib/funnel/analytics';
 import { attributionForLead } from '@/lib/funnel/attribution';
 import { consentChoice } from '@/lib/funnel/consent';
 import { newEventId, pixelTrack } from '@/lib/funnel/meta';
@@ -57,6 +58,8 @@ export function EmailStep({ step, state, advance, tracking }) {
       const lead = await response.json().catch(() => ({}));
       if (response.ok && lead.id) {
         if (tracking.adsAllowed) pixelTrack('CompleteRegistration', {}, eventId);
+        identifyLead(lead.id);
+        capture('lead_created');
         advance({ email: normalized, leadId: lead.id, leadKey });
         return;
       }

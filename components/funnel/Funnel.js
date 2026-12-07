@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { capture, startAnalytics, stopAnalytics } from '@/lib/funnel/analytics';
 import { ATTRIBUTION_KEY, attributionForLead, captureAttribution } from '@/lib/funnel/attribution';
 import { isUnder16 } from '@/lib/consent';
 import { consentChoice, useAdsAllowed } from '@/lib/funnel/consent';
@@ -109,6 +110,18 @@ export function Funnel({ steps, storageKey, consentRequired = true }) {
       body: JSON.stringify({ lead_id: state.leadId, consent: consentChoice(), ...attributionForLead() }),
     }).catch(() => {});
   }, [restored, adsAllowed, state.leadId]);
+
+  // PostHog (#68) на том же разрешении, что и Meta: включается и гаснет вместе с ним.
+  const analyticsOn = restored && adsAllowed;
+  useEffect(() => {
+    if (analyticsOn) startAnalytics();
+    else stopAnalytics();
+  }, [analyticsOn]);
+
+  // Шаг воронки — событие на каждый показ; в дашборде воронка по step.
+  useEffect(() => {
+    if (analyticsOn) capture('funnel_step_viewed', { step: step.id, type: step.type, index: state.index });
+  }, [analyticsOn, step.id, step.type, state.index]);
 
   // ViewContent — «открыл квиз», раз за сессию воронки. В EEA без согласия ждёт
   // его: согласился позже — событие уйдёт тогда.
