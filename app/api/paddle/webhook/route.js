@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { requireEnv } from '@/lib/server/env';
 import { isValidPaddleSignature, paddleApi } from '@/lib/server/paddle';
 import { leadAllowsMeta, sendMetaEvent } from '@/lib/server/meta';
@@ -50,9 +50,10 @@ async function handleFirstPurchase(transaction) {
   }
 
   await activatePurchase(db, lead, transaction);
-  // После активации и без throw: вход в приложение важнее рекламной статистики, а
-  // постоянная ошибка Meta (токен) иначе держала бы вебхук в вечных повторах Paddle.
-  await reportToMeta(lead, transaction, 'website');
+  // После активации, после ответа и без throw: вход в приложение важнее рекламной
+  // статистики, Paddle ждёт ответа 5 с, а постоянная ошибка Meta (токен) иначе
+  // держала бы вебхук в вечных повторах.
+  after(() => reportToMeta(lead, transaction, 'website'));
 }
 
 // Продления и первое списание после триала нужны только Conversions API (#67).
@@ -66,7 +67,7 @@ async function handleRenewal(transaction) {
     .maybeSingle();
   if (error) throw error;
   if (!lead) return; // подписка Scalemate или не из воронки
-  await reportToMeta(lead, transaction, 'system_generated');
+  after(() => reportToMeta(lead, transaction, 'system_generated'));
 }
 
 // $0 — начало триала, больше нуля — деньги. event_id = id транзакции: повторная
@@ -76,7 +77,10 @@ async function reportToMeta(lead, transaction, actionSource) {
   const time = transaction.billed_at ?? transaction.updated_at ?? new Date().toISOString();
   if (Date.now() - new Date(time).getTime() > META_MAX_AGE_MS) return;
 
-  const total = Number(transaction.details?.totals?.total ?? 0) / 100;
+  // Без налога: Paddle собирает его как Merchant of Record, это не наша выручка.
+  // Суммы в центах строкой; цены только в USD, нулевой десятичности нет.
+  const totals = transaction.details?.totals ?? {};
+  const total = (Number(totals.total ?? 0) - Number(totals.tax ?? 0)) / 100;
   const currency = transaction.currency_code;
   await sendMetaEvent({
     name: total > 0 ? 'Purchase' : 'StartTrial',

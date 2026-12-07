@@ -2,7 +2,7 @@
 
 import Script from 'next/script';
 import { useEffect, useState } from 'react';
-import { META_PIXEL_ID, PIXEL_SCRIPT_URL, ensureFbp, installPixel } from '@/lib/funnel/meta';
+import { META_PIXEL_ID, PIXEL_SCRIPT_URL, clearMetaCookies, ensureFbp, installPixel } from '@/lib/funnel/meta';
 
 // Пиксель Meta только на страницах воронки и только когда можно (#67, #65).
 // Ответ Under 16 или отзыв согласия уже загруженному пикселю — consent revoke:
@@ -18,8 +18,9 @@ export function MetaPixel({ enabled, onStatus }) {
       installPixel();
       window.fbq('consent', 'grant');
       setWanted(true);
-    } else {
-      window.fbq?.('consent', 'revoke');
+    } else if (window.fbq) {
+      window.fbq('consent', 'revoke');
+      clearMetaCookies();
     }
   }, [enabled]);
 

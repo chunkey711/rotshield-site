@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isUnder16 } from '@/lib/consent';
 import { sendMetaEvent } from '@/lib/server/meta';
-import { adsAllowedFor, clientContext } from '@/lib/server/request';
+import { adsAllowedFor, clientContext, isForeignOrigin } from '@/lib/server/request';
 import { supabaseAdmin } from '@/lib/server/supabaseAdmin';
 
 // Ретранслятор браузерных событий в Conversions API (#67). Путь нейтральный:
@@ -13,6 +13,7 @@ const MAX_BODY_CHARS = 4_000;
 const MAX_FIELD = 500;
 
 export async function POST(request) {
+  if (isForeignOrigin(request)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const raw = await request.text();
   if (raw.length > MAX_BODY_CHARS) return NextResponse.json({ error: 'too_large' }, { status: 413 });
 
@@ -45,7 +46,8 @@ export async function POST(request) {
   await sendMetaEvent({
     name: body.event_name,
     id: body.event_id,
-    sourceUrl: field(body.url),
+    sourceUrl: sameSiteUrl(body.url, request),
+    customData: customData(body.custom_data),
     user: {
       email: lead?.email,
       fbc: field(body.fbc) ?? lead?.fbc,
@@ -55,6 +57,23 @@ export async function POST(request) {
     },
   });
   return ok();
+}
+
+// Сумма и валюта чекаута — те же, что у пикселя; остальное в custom_data не пускаем.
+function customData(value) {
+  if (typeof value?.value !== 'number' || !(value.value >= 0 && value.value <= 10_000)) return undefined;
+  if (!/^[A-Z]{3}$/.test(value.currency ?? '')) return undefined;
+  return { value: value.value, currency: value.currency };
+}
+
+// event_source_url — только адрес нашего сайта.
+function sameSiteUrl(value, request) {
+  try {
+    const url = new URL(field(value));
+    return url.host === new URL(request.url).host ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function field(value) {

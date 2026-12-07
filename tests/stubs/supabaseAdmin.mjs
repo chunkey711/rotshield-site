@@ -24,7 +24,12 @@ function query(rows) {
       result = [full];
       return api;
     },
-    update: () => ({ eq: async () => ({ error: null }) }),
+    update: (patch) => ({
+      eq: async (key, value) => {
+        for (const row of rows) if (row[key] === value) Object.assign(row, patch);
+        return { error: null };
+      },
+    }),
   };
   return api;
 }

@@ -2,8 +2,9 @@
 
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ATTRIBUTION_KEY, captureAttribution } from '@/lib/funnel/attribution';
-import { useAdsAllowed } from '@/lib/funnel/consent';
+import { ATTRIBUTION_KEY, attributionForLead, captureAttribution } from '@/lib/funnel/attribution';
+import { isUnder16 } from '@/lib/consent';
+import { hasConsent, useAdsAllowed } from '@/lib/funnel/consent';
 import { trackMeta } from '@/lib/funnel/meta';
 import { readSession, removeSession, writeSession } from '@/lib/funnel/session';
 import { PADDLE_SCRIPT_URL, initPaddle, isPaddleReady } from '@/lib/paddle';
@@ -97,6 +98,18 @@ export function Funnel({ steps, storageKey, consentRequired = true }) {
   const type = STEP_TYPES[step.type];
   const adsAllowed = useAdsAllowed(consentRequired, state.answers);
 
+  // Согласие, данное или отозванное после шага email, догоняет лид на сервере:
+  // по нему вебхук решает, слать ли триал и оплаты через недели.
+  useEffect(() => {
+    if (!restored || !state.leadId) return;
+    fetch('/api/lead/consent/', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lead_id: state.leadId, consent: hasConsent(), ...attributionForLead() }),
+    }).catch(() => {});
+  }, [restored, adsAllowed, state.leadId]);
+
   // ViewContent — «открыл квиз», раз за сессию воронки. В EEA без согласия ждёт
   // его: согласился позже — событие уйдёт тогда.
   useEffect(() => {
@@ -124,6 +137,8 @@ export function Funnel({ steps, storageKey, consentRequired = true }) {
   const advance = useCallback(
     (patch = {}) => {
       const current = stateRef.current;
+      // Ответ Under 16 — навсегда для этой воронки: флаг переживает «назад» и смену ответа.
+      if (patch.answers && isUnder16(patch.answers)) patch = { ...patch, answers: { ...patch.answers, under16: true } };
       const to = Math.min(current.index + 1, steps.length - 1);
       const fromType = STEP_TYPES[steps[current.index].type];
       commit({ ...current, ...patch, index: to });

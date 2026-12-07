@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { isUnder16 } from '@/lib/consent';
 import { sendMetaEvent } from '@/lib/server/meta';
-import { adsAllowedFor, clientContext } from '@/lib/server/request';
+import { adsAllowedFor, clientContext, isForeignOrigin } from '@/lib/server/request';
 import { supabaseAdmin } from '@/lib/server/supabaseAdmin';
 
 // Шаг email в квизе. id лида дальше уходит в чекаут Paddle как customData.rc_app_user_id
@@ -12,6 +12,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request) {
+  if (isForeignOrigin(request)) return fail('forbidden', 403);
   const raw = await request.text();
   if (raw.length > MAX_BODY_CHARS) return fail('too_large', 413);
 
@@ -54,14 +55,15 @@ export async function POST(request) {
     return fail('server_error', 500);
   }
 
-  // event_id — из браузера: тот же ушёл в fbq, Meta склеит пару.
+  // event_id — из браузера: тот же ушёл в fbq, Meta склеит пару. after — после
+  // ответа: человек на шаге email не ждёт Meta.
   if (adsAllowed && UUID_PATTERN.test(body.event_id ?? '')) {
-    await sendMetaEvent({
+    after(() => sendMetaEvent({
       name: 'CompleteRegistration',
       id: body.event_id,
       sourceUrl: trackingString(body.url),
       user: { email, fbc, fbp, ip, userAgent },
-    });
+    }));
   }
   return NextResponse.json({ id: data.id });
 }
