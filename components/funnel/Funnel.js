@@ -2,7 +2,7 @@
 
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { capture, startAnalytics, stopAnalytics } from '@/lib/funnel/analytics';
+import { capture, identifyLead, startAnalytics, stopAnalytics } from '@/lib/funnel/analytics';
 import { ATTRIBUTION_KEY, attributionForLead, captureAttribution } from '@/lib/funnel/attribution';
 import { isUnder16 } from '@/lib/consent';
 import { consentChoice, useAdsAllowed } from '@/lib/funnel/consent';
@@ -113,10 +113,16 @@ export function Funnel({ steps, storageKey, consentRequired = true }) {
 
   // PostHog (#68) на том же разрешении, что и Meta: включается и гаснет вместе с ним.
   const analyticsOn = restored && adsAllowed;
+  // Лид уже есть (перезагрузка, согласие заново после отзыва и reset) —
+  // identify снова, иначе события чекаута уйдут на новый анонимный id.
   useEffect(() => {
-    if (analyticsOn) startAnalytics();
-    else stopAnalytics();
-  }, [analyticsOn]);
+    if (!analyticsOn) {
+      stopAnalytics();
+      return;
+    }
+    startAnalytics();
+    if (state.leadId) identifyLead(state.leadId);
+  }, [analyticsOn, state.leadId]);
 
   // Шаг воронки — событие на каждый показ; в дашборде воронка по step.
   useEffect(() => {
