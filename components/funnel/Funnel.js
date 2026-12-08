@@ -9,7 +9,6 @@ import { trackMeta } from '@/lib/funnel/meta';
 import { readSession, removeSession, writeSession } from '@/lib/funnel/session';
 import { PADDLE_SCRIPT_URL, initPaddle, isPaddleReady } from '@/lib/paddle';
 import { EmailStep } from './EmailStep';
-import { ConsentBanner } from '@/components/ConsentBanner';
 import { InterstitialStep } from './InterstitialStep';
 import { MetaPixel } from './MetaPixel';
 import { IntroStep } from './IntroStep';
@@ -178,7 +177,6 @@ export function Funnel({ steps, storageKey, consentRequired = true }) {
       )}
 
       <MetaPixel enabled={restored && adsAllowed} onStatus={setPixelLoaded} />
-      <ConsentBanner required={consentRequired} />
 
       {showHeader && (
         <header className={styles.header}>

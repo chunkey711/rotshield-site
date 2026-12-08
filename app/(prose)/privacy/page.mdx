@@ -1,4 +1,4 @@
-import { ConsentChoice } from '@/components/ConsentBanner';
+import { ConsentChoice } from '@/components/ConsentChoice';
 
 export const metadata = {
   title: 'Privacy Policy',
@@ -106,7 +106,7 @@ The quiz that leads to a purchase is different. It uses:
 - **Meta Pixel and Meta Conversions API** — to tell Meta which of our ads led to a quiz visit, an email sign-up, a checkout, a trial or a payment, so Meta can measure and optimise those ads. This site sets the `_fbp` cookie (a random browser identifier, 90 days), and the pixel sets `_fbc` when you arrive from a Meta ad. The same events are also sent by our server, with your email address hashed (SHA-256), your IP address, browser user agent and those identifiers, so that one visit is not counted twice.
 - **PostHog** — to see which quiz step people leave at. PostHog keeps a random identifier in a `ph_…` cookie and in your browser's local storage.
 
-In the EU, the EEA, the UK and Switzerland, none of this runs until you choose **Accept** in the banner; **Reject** changes nothing in the quiz. Elsewhere it runs unless you turn it off. Either way, your choice is kept in the `rs_consent` cookie for six months, and you can change it here at any time:
+In the EU, the EEA, the UK and Switzerland, none of this runs unless you choose **Allow** below; the quiz works the same either way. Elsewhere it runs unless you choose **Don't allow**. Your choice is kept in the `rs_consent` cookie for six months, and you can change it here at any time:
 
 <ConsentChoice />
 

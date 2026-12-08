@@ -1,0 +1,16 @@
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* Выбор в политике: та же пара кнопок, в потоке текста. */
+.choice {
+  max-width: 24rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.status {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
