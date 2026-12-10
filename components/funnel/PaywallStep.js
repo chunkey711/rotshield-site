@@ -15,6 +15,8 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus, trackin
   const [checkout, setCheckout] = useState('idle'); // idle | opening | open
   const [error, setError] = useState(null);
   const openingTimer = useRef(null);
+  // checkout.closed приходит и после нашего closeCheckout() на успехе — это не отказ.
+  const completed = useRef(false);
   const plan = PLANS[planKey];
   const rows = recapRows(steps, state.answers, step.recap);
 
@@ -29,13 +31,19 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus, trackin
       case 'checkout.closed':
         clearTimeout(openingTimer.current);
         setCheckout('idle');
+        if (!completed.current) capture('checkout_closed', { plan: planKey });
+        break;
+      case 'checkout.payment.failed':
+        capture('checkout_failed', { plan: planKey, reason: 'payment' });
         break;
       case 'checkout.error':
         clearTimeout(openingTimer.current);
         setCheckout('idle');
         setError('Checkout ran into a problem. Please try again.');
+        capture('checkout_failed', { plan: planKey, reason: 'error' });
         break;
       case 'checkout.completed':
+        completed.current = true;
         capture('checkout_completed', { plan: planKey, trial: PLANS[planKey].trialDays > 0 });
         // Свой экран успеха вместо финала Paddle: там главное — что делать дальше.
         closeCheckout();
@@ -48,7 +56,10 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus, trackin
     if (paddleStatus !== 'ready' || checkout !== 'idle') return;
     setError(null);
     setCheckout('opening');
-    openingTimer.current = setTimeout(() => setCheckout('idle'), OPENING_TIMEOUT_MS);
+    openingTimer.current = setTimeout(() => {
+      setCheckout('idle');
+      capture('checkout_failed', { plan: planKey, reason: 'timeout' });
+    }, OPENING_TIMEOUT_MS);
     capture('checkout_opened', { plan: planKey, trial: plan.trialDays > 0 });
     if (tracking.adsAllowed) {
       trackMeta('InitiateCheckout', {
@@ -62,6 +73,7 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus, trackin
       clearTimeout(openingTimer.current);
       setCheckout('idle');
       setError('Checkout ran into a problem. Please try again.');
+      capture('checkout_failed', { plan: planKey, reason: 'open' });
     }
   }
 
