@@ -63,8 +63,10 @@ export function EmailStep({ step, state, advance, tracking }) {
         advance({ email: normalized, leadId: lead.id, leadKey });
         return;
       }
+      capture('lead_failed', { code: ERRORS[lead.error] ? lead.error : 'server_error', status: response.status });
       setError(ERRORS[lead.error] ?? ERRORS.server_error);
     } catch {
+      capture('lead_failed', { code: 'network' });
       setError(ERRORS.network);
     }
     setBusy(false);
