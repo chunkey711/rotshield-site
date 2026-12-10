@@ -2,11 +2,15 @@
 
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ATTRIBUTION_KEY, captureAttribution } from '@/lib/funnel/attribution';
+import { ATTRIBUTION_KEY, attributionForLead, captureAttribution } from '@/lib/funnel/attribution';
+import { isUnder16 } from '@/lib/consent';
+import { consentChoice, useAdsAllowed } from '@/lib/funnel/consent';
+import { trackMeta } from '@/lib/funnel/meta';
 import { readSession, removeSession, writeSession } from '@/lib/funnel/session';
 import { PADDLE_SCRIPT_URL, initPaddle, isPaddleReady } from '@/lib/paddle';
 import { EmailStep } from './EmailStep';
 import { InterstitialStep } from './InterstitialStep';
+import { MetaPixel } from './MetaPixel';
 import { IntroStep } from './IntroStep';
 import { PaywallStep } from './PaywallStep';
 import { QuestionStep } from './QuestionStep';
@@ -25,20 +29,24 @@ const STEP_TYPES = {
   success: { Component: SuccessStep, header: false },
 };
 
-const INITIAL = { index: 0, answers: {}, email: '', leadId: null, leadKey: null, purchasedEmail: null };
+const INITIAL = { index: 0, answers: {}, email: '', leadId: null, leadKey: null, purchasedEmail: null, viewSent: false };
 
 /**
  * Воронка из массива шагов. Состояние (шаг, ответы, email, lead.id) лежит в
  * sessionStorage: переживает перезагрузку и уход на /terms/ и обратно. Каждый шаг —
  * запись в истории браузера, так что «назад» во встроенном браузере Instagram
  * листает шаги, а не закрывает воронку. ?reset в адресе начинает с нуля.
+ *
+ * consentRequired — страна посетителя в EEA/UK/CH (считает сервер): там пиксель и
+ * события Meta только после согласия (#65).
  */
-export function Funnel({ steps, storageKey }) {
+export function Funnel({ steps, storageKey, consentRequired = true }) {
   const [state, setState] = useState(INITIAL);
   const stateRef = useRef(INITIAL);
   const [restored, setRestored] = useState(false);
   const [paddleStatus, setPaddleStatus] = useState('loading');
   const [paddleWanted, setPaddleWanted] = useState(false);
+  const [pixelLoaded, setPixelLoaded] = useState(null);
   const mainRef = useRef(null);
 
   const commit = useCallback((next) => {
@@ -88,6 +96,27 @@ export function Funnel({ steps, storageKey }) {
 
   const step = steps[state.index];
   const type = STEP_TYPES[step.type];
+  const adsAllowed = useAdsAllowed(consentRequired, state.answers);
+
+  // Согласие, данное или отозванное после шага email, догоняет лид на сервере:
+  // по нему вебхук решает, слать ли триал и оплаты через недели.
+  useEffect(() => {
+    if (!restored || !state.leadId) return;
+    fetch('/api/lead/consent/', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lead_id: state.leadId, consent: consentChoice(), ...attributionForLead() }),
+    }).catch(() => {});
+  }, [restored, adsAllowed, state.leadId]);
+
+  // ViewContent — «открыл квиз», раз за сессию воронки. В EEA без согласия ждёт
+  // его: согласился позже — событие уйдёт тогда.
+  useEffect(() => {
+    if (!restored || !adsAllowed || stateRef.current.viewSent) return;
+    commit({ ...stateRef.current, viewSent: true });
+    trackMeta('ViewContent');
+  }, [restored, adsAllowed, commit]);
 
   // Paddle.js грузим с шага email: к пейволлу он уже готов, а до проявленного
   // намерения чужие скрипты на страницу не тянем.
@@ -108,6 +137,8 @@ export function Funnel({ steps, storageKey }) {
   const advance = useCallback(
     (patch = {}) => {
       const current = stateRef.current;
+      // Ответ Under 16 — навсегда для этой воронки: флаг переживает «назад» и смену ответа.
+      if (patch.answers && isUnder16(patch.answers)) patch = { ...patch, answers: { ...patch.answers, under16: true } };
       const to = Math.min(current.index + 1, steps.length - 1);
       const fromType = STEP_TYPES[steps[current.index].type];
       commit({ ...current, ...patch, index: to });
@@ -145,6 +176,8 @@ export function Funnel({ steps, storageKey }) {
         />
       )}
 
+      <MetaPixel enabled={restored && adsAllowed} onStatus={setPixelLoaded} />
+
       {showHeader && (
         <header className={styles.header}>
           <button
@@ -179,6 +212,7 @@ export function Funnel({ steps, storageKey }) {
           state={state}
           advance={advance}
           paddleStatus={paddleStatus}
+          tracking={{ adsAllowed, pixelLoaded }}
         />
       </main>
     </div>

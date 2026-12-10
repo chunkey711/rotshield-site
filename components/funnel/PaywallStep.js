@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { trackMeta } from '@/lib/funnel/meta';
 import { PLANS, closeCheckout, openCheckout, usePaddleEvents } from '@/lib/paddle';
 import { recapRows } from './recap';
 import styles from './Funnel.module.css';
@@ -8,7 +9,7 @@ import styles from './Funnel.module.css';
 // Оверлей так и не открылся (ошибка внутри Paddle без события) — кнопку не держим.
 const OPENING_TIMEOUT_MS = 10_000;
 
-export function PaywallStep({ step, steps, state, advance, paddleStatus }) {
+export function PaywallStep({ step, steps, state, advance, paddleStatus, tracking }) {
   const [planKey, setPlanKey] = useState(step.defaultPlan);
   const [checkout, setCheckout] = useState('idle'); // idle | opening | open
   const [error, setError] = useState(null);
@@ -46,6 +47,12 @@ export function PaywallStep({ step, steps, state, advance, paddleStatus }) {
     setError(null);
     setCheckout('opening');
     openingTimer.current = setTimeout(() => setCheckout('idle'), OPENING_TIMEOUT_MS);
+    if (tracking.adsAllowed) {
+      trackMeta('InitiateCheckout', {
+        params: { value: plan.trialDays > 0 ? 0 : Number(plan.price.slice(1)), currency: 'USD' },
+        leadId: state.leadId,
+      });
+    }
     try {
       openCheckout({ plan: planKey, email: state.email, leadId: state.leadId });
     } catch {

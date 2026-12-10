@@ -6,6 +6,7 @@
 npm install
 npm run dev     # http://localhost:3000
 npm run build
+npm test        # роуты API: события Meta, лид, вебхук Paddle (node --test, без сети)
 ```
 
 ## Где что
